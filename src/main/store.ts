@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, safeStorage } from 'electron'
+import { LANGUAGES } from '../shared/i18n'
 import { ENGINES, MODELS, OLLAMA_MODELS, type Options, type Report, type Settings } from '../shared/types'
 
 const file = (name: string): string => join(app.getPath('userData'), name)
@@ -54,16 +55,17 @@ export function getOptions(): Options {
   const s = readJson<Saved>('settings.json', {})
   return {
     // Quem já tinha uma chave antes de haver escolha continua a usá-la.
-    engine: ENGINES.find((e) => e.id === s.engine)?.id ?? (s.key ? 'claude' : 'rules'),
+    engine: ENGINES.find((e) => e === s.engine) ?? (s.key ? 'claude' : 'rules'),
     model: MODELS.find((m) => m.id === s.model)?.id ?? MODELS[0].id,
     ollamaModel: OLLAMA_MODELS.find((m) => m.id === s.ollamaModel)?.id ?? OLLAMA_MODELS[0].id,
-    useReports: s.useReports ?? true
+    useReports: s.useReports ?? true,
+    language: LANGUAGES.find((l) => l.id === s.language)?.id ?? (app.getLocale().startsWith('pt') ? 'pt' : 'en')
   }
 }
 
 export function saveOptions(o: Partial<Options>): void {
-  const { engine, model, ollamaModel, useReports } = { ...getOptions(), ...o }
-  writeJson('settings.json', { ...readJson<Saved>('settings.json', {}), engine, model, ollamaModel, useReports })
+  const { engine, model, ollamaModel, useReports, language } = { ...getOptions(), ...o }
+  writeJson('settings.json', { ...readJson<Saved>('settings.json', {}), engine, model, ollamaModel, useReports, language })
 }
 
 export const listReports = (): Report[] => readJson<Report[]>('reports.json', [])

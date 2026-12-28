@@ -1,29 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../../shared/i18n'
 import { MODELS, OLLAMA_MODELS, type OllamaStatus, type Options, type Settings } from '../../shared/types'
 import { Dialog } from './Dialog'
-
-const SOURCE: Record<Settings['keySource'], string> = {
-  saved: 'Chave guardada e cifrada neste computador.',
-  session: 'Sem porta-chaves disponível: a chave dura só até fechares a aplicação.',
-  env: 'A usar a chave da variável ANTHROPIC_API_KEY.',
-  none: 'Sem chave.'
-}
 
 interface Props { settings: Settings; onChange: (s: Settings) => void; onClose: () => void }
 
 export function SettingsDialog({ settings, onChange, onClose }: Props) {
   const options = async (o: Partial<Options>): Promise<void> => onChange(await window.api.setOptions(o))
   return (
-    <Dialog title="Definições" onClose={onClose}>
+    <Dialog title={t.settings} onClose={onClose}>
       <Ollama settings={settings} onChange={onChange} options={options} />
       <Claude settings={settings} onChange={onChange} options={options} />
       <section>
         <label className="switch">
           <input type="checkbox" checked={settings.useReports} onChange={(e) => void options({ useReports: e.target.checked })} />
-          <span>Usar as correções que já pedi para orientar a IA nas próximas conversões</span>
+          <span>{t.useReports}</span>
         </label>
       </section>
-      <div className="actions"><button className="primary" onClick={onClose}>Concluído</button></div>
+      <div className="actions"><button className="primary" onClick={onClose}>{t.done}</button></div>
     </Dialog>
   )
 }
@@ -60,29 +54,29 @@ function Ollama({ settings, onChange, options }: PartProps) {
 
   return (
     <section>
-      <h3>IA local, com o Ollama</h3>
+      <h3>{t.localAi}</h3>
       {status && !status.running && (
         <p className="hint">
-          O Ollama não está a correr. <a href="https://ollama.com/download" target="_blank" rel="noreferrer">Descarrega-o</a>, instala-o e abre-o.
-          Esta janela deteta-o sozinha.
+          {t.ollamaNotRunning} <a href="https://ollama.com/download" target="_blank" rel="noreferrer">{t.ollamaDownload}</a>.{' '}
+          {t.ollamaDetect}
         </p>
       )}
       {status?.running && (
         <>
-          <label>Modelo
+          <label>{t.model}
             <select value={model.id} disabled={pull !== null} onChange={(e) => void options({ ollamaModel: e.target.value })}>
-              {OLLAMA_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              {OLLAMA_MODELS.map((m) => <option key={m.id} value={m.id}>{t.ollamaModels[m.id]}</option>)}
             </select>
           </label>
           {pull !== null ? (
             <div className="row pull">
               <span className="track"><span style={{ transform: `scaleX(${pull})` }} /></span>
               <span className="hint">{Math.floor(pull * 100)}%</span>
-              <button onClick={() => void window.api.cancelPull()}>Parar</button>
+              <button onClick={() => void window.api.cancelPull()}>{t.stop}</button>
             </div>
           ) : installed
-            ? <p className="hint">Instalado e pronto a usar.</p>
-            : <button onClick={() => void install()}>Instalar modelo ({model.size})</button>}
+            ? <p className="hint">{t.installed}</p>
+            : <button onClick={() => void install()}>{t.installModel(model.size)}</button>}
         </>
       )}
       {error && <p className="warn" role="alert">{error}</p>}
@@ -106,25 +100,25 @@ function Claude({ settings, onChange, options }: PartProps) {
 
   return (
     <section>
-      <h3>IA com chave, da Anthropic</h3>
+      <h3>{t.keyAi}</h3>
       <form onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(key) }}>
-        <label>Chave da API
+        <label>{t.apiKey}
           <span className="row">
             <input type="password" autoComplete="off" value={key} placeholder={keySource === 'none' ? 'sk-ant-…' : '••••••••'} onChange={(e) => setKey(e.target.value)} />
-            <button disabled={!key.trim() || checking}>{checking ? 'A verificar…' : 'Guardar'}</button>
+            <button disabled={!key.trim() || checking}>{checking ? t.checking : t.save}</button>
           </span>
         </label>
       </form>
       <p className="hint">
-        {SOURCE[keySource]}{' '}
-        {keySource === 'none' && <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Criar uma chave</a>}
-        {(keySource === 'saved' || keySource === 'session') && <button className="link" onClick={() => void saveKey('')}>Remover</button>}
+        {t.keySource[keySource]}{' '}
+        {keySource === 'none' && <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">{t.createKey}</a>}
+        {(keySource === 'saved' || keySource === 'session') && <button className="link" onClick={() => void saveKey('')}>{t.remove}</button>}
       </p>
       {error && <p className="warn" role="alert">{error}</p>}
       {keySource !== 'none' && (
-        <label>Modelo
+        <label>{t.model}
           <select value={settings.model} onChange={(e) => void options({ model: e.target.value })}>
-            {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            {MODELS.map((m) => <option key={m.id} value={m.id}>{t.claudeModels[m.id]}</option>)}
           </select>
         </label>
       )}

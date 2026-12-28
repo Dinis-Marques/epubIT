@@ -1,65 +1,73 @@
 # epubIT!
 
-Aplicação desktop (Windows, macOS e Linux) que transforma PDF, DOCX, Markdown, HTML e TXT em EPUB. Gratuita e de uso livre.
+A desktop app for Windows, macOS and Linux that turns PDF, DOCX, Markdown, HTML and TXT files into EPUB. Free to use, in English and Portuguese.
 
-## Instalar
+## Install
 
-Descarrega o instalador do teu sistema na página de [releases](https://github.com/Dinis-Marques/epubIT/releases).
+Download the installer for your system from the [releases](https://github.com/Dinis-Marques/epubIT/releases) page.
 
-## Usar
+The installers are not signed, so Windows and macOS show a warning the first time you open the app.
 
-1. Arrasta um documento para a janela, ou clica para o escolher.
-2. Revê os capítulos na pré-visualização e corrige o título e o autor.
-3. Clica em **Guardar EPUB** e escolhe a pasta.
+## Use
 
-### Três formas de formatar
+1. Drag a document into the window, or click to choose one.
+2. Check the chapters in the preview, and correct the title and author.
+3. Click **Save EPUB** and choose a folder.
 
-| Modo | Custo | O que precisas | Para onde vai o texto |
+The button at the top of the window switches between English and Portuguese.
+
+### Three ways to format
+
+| Mode | Cost | What you need | Where your text goes |
 |---|---|---|---|
-| **Regras simples** | Grátis | Nada | Fica no teu computador |
-| **IA local** | Grátis | [Ollama](https://ollama.com/download) e um modelo (3 a 8 GB), que se instala nas definições | Fica no teu computador |
-| **IA com chave** | Pagas o que usas | Uma [chave da API da Anthropic](https://platform.claude.com/settings/keys) | Excertos são enviados à Anthropic |
+| **Simple rules** | Free | Nothing | Stays on your computer |
+| **Local AI** | Free | [Ollama](https://ollama.com/download) and a model (3 to 8 GB), installed from the settings | Stays on your computer |
+| **AI with a key** | You pay for what you use | An [Anthropic API key](https://platform.claude.com/settings/keys) | Excerpts are sent to Anthropic |
 
-## Como funciona
+## When something goes wrong
 
-1. **Ler** (`src/main/extract`): o documento é dividido em blocos numerados, cada um com o texto, a página e uma assinatura visual (tamanho, peso, alinhamento). Regras simples dão a cada bloco um papel provisório.
-2. **Analisar** (`src/main/ai`): a IA vê uma amostra do livro e define o género, o estilo e as convenções.
-3. **Rever**: a IA percorre o livro por excertos e corrige os papéis: capítulo, citação, verso, nota, texto a retirar…
-4. **Montar** (`src/main/epub`): o código gera o EPUB 3, com índice compatível com leitores antigos.
+Click **Report a problem** and describe what is wrong:
 
-A IA só classifica blocos e nunca devolve texto do livro, por isso não o pode alterar. O que for retirado aparece em **Texto retirado**.
+- **Fix with AI** formats the book again, following your description. Your last 10 fixes also guide the AI in future conversions; you can turn this off in the settings.
+- **Report on GitHub** is only for the simple rules, and only for things they are meant to get right. It opens a pre-filled issue for you to review before sending. The issue lists the type sizes and roles that were detected, but no text from the book unless you choose to include an excerpt.
 
-## Quando algo corre mal
+## How it works
 
-Em **Resolver um problema**, descreve o que está errado:
+1. **Read** (`src/main/extract`): the document is split into numbered blocks, each with its text, page and visual signature (size, weight, alignment). Simple rules give every block a provisional role.
+2. **Analyse** (`src/main/ai`): the AI sees a sample of the book and decides its genre, style and conventions.
+3. **Review**: the AI goes through the book in excerpts and corrects the roles: chapter, quote, verse, footnote, text to remove, and so on.
+4. **Build** (`src/main/epub`): the code generates an EPUB 3 file, with a table of contents that also works in older readers.
 
-- **Corrigir com IA** volta a formatar o livro com a tua indicação. As últimas 10 correções orientam a IA nas conversões seguintes; isto pode desligar-se nas definições.
-- **Reportar no GitHub** existe só para as regras simples, e só para o que elas têm obrigação de acertar. Abre um issue já preenchido, que revês antes de enviar. Leva os tamanhos de letra e os papéis detetados, mas nenhum texto do livro, a não ser que juntes um excerto.
+The simple rules mode skips steps 2 and 3.
 
-## Privacidade
+The AI only classifies blocks. It never returns the book's text, so it cannot rewrite it. Anything left out is listed under **Removed text**.
 
-No modo **IA com chave**, excertos dos blocos do livro são enviados à API da Anthropic. As imagens nunca são enviadas. A chave é cifrada com o sistema de cada plataforma (DPAPI, Keychain ou libsecret). No Linux sem porta-chaves, dura só até fechar a aplicação.
+## Privacy
 
-## Limites conhecidos
+In the **AI with a key** mode, excerpts of the book are sent to the Anthropic API. Images are never sent. The key is encrypted with your system's own storage (DPAPI, Keychain or libsecret). On Linux without a keychain, it only lasts until you close the app.
 
-- PDF digitalizados (só imagens) não são suportados: é preciso passar OCR primeiro.
-- Os modelos locais enganam-se mais do que o modo com chave. Por segurança, não podem apagar parágrafos longos.
-- Tabelas e fórmulas em PDF saem como texto corrido.
-- O formato `.doc` antigo tem de ser convertido para `.docx`.
+## Known limits
 
-## Desenvolver
+- Scanned PDFs (images only) are not supported. Run them through OCR first.
+- Local models make more mistakes than the mode with a key. As a safeguard, they cannot delete text unless it is clearly a page number, a contents entry or a repeated header, or you ask them to.
+- Tables and formulas in PDFs come out as running text.
+- Old `.doc` files must be converted to `.docx`.
+
+## Develop
 
 ```bash
 npm install
-npm run dev     # aplicação com recarregamento
-npm test        # testes
-npm run dist    # instalador para o sistema atual, em dist/
+npm run dev     # app with live reload
+npm test        # tests
+npm run dist    # installer for the current system, in dist/
 ```
 
-Os três instaladores saem do GitHub Actions (`.github/workflows/build.yml`) ao publicar uma etiqueta `v*`, e ficam na página de *releases*. O botão **Reportar no GitHub** aponta sozinho para o repositório onde a versão foi criada; em versões criadas à mão, vale o campo `repository` do `package.json`. Não estão assinados: o Windows e o macOS mostram um aviso na primeira abertura.
+Every text in the interface lives in `src/shared/i18n.ts`. To add a language, add it to that file.
 
-## Licença
+Pushing a `v*` tag makes GitHub Actions build the three installers and publish them as a release. The **Report on GitHub** button points to the repository the build came from; for builds made by hand, it uses the `repository` field in `package.json`.
+
+## License
 
 Copyright (C) 2026 Dinis Marques
 
-Software livre, sob a [GNU General Public License](LICENSE), versão 3 ou posterior. Podes usar, estudar, alterar e partilhar. Se distribuíres uma versão alterada, tens de a manter livre e com o código disponível. Vem sem qualquer garantia.
+Free software under the [GNU General Public License](LICENSE), version 3 or later. You can use, study, change and share it. If you distribute a modified version, you must keep it free, with its source code available. It comes with no warranty.

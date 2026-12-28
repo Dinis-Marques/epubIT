@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { t } from '../../shared/i18n'
 import type { ConversionResult } from '../../shared/types'
+import { chapterName } from './chapterName'
 
 interface Props {
   result: ConversionResult
@@ -33,31 +35,31 @@ export function ResultView({ result, chapter, onChapter, onReport, onError }: Pr
   return (
     <main className="result">
       <aside>
-        <label>Título<input value={title} onChange={(e) => { setTitle(e.target.value); setSaved('') }} /></label>
-        <label>Autor<input value={author} placeholder="Desconhecido" onChange={(e) => { setAuthor(e.target.value); setSaved('') }} /></label>
+        <label>{t.title}<input value={title} onChange={(e) => { setTitle(e.target.value); setSaved('') }} /></label>
+        <label>{t.author}<input value={author} placeholder={t.unknown} onChange={(e) => { setAuthor(e.target.value); setSaved('') }} /></label>
 
-        <nav aria-label="Capítulos">
+        <nav aria-label={t.chapters}>
           {result.chapters.map((c, i) => (
             <button key={i} className={`chapter l${c.level} ${i === chapter ? 'on' : ''}`} aria-current={i === chapter} onClick={() => onChapter(i)}>
-              {i === 0 ? 'Folha de rosto' : c.title}
+              {chapterName(c)}
             </button>
           ))}
         </nav>
 
         <details>
-          <summary>O que foi decidido</summary>
+          <summary>{t.decisions}</summary>
           <ul>
             {result.warnings.map((n) => <li key={n} className="warn">{n}</li>)}
             {result.notes.map((n) => <li key={n}>{n}</li>)}
             <li>
-              {stats.words.toLocaleString('pt-PT')} palavras, {stats.images} imagens
-              {costUSD !== undefined && `, custo aproximado de ${costUSD.toFixed(2).replace('.', ',')} USD`}
+              {t.stats(stats.words.toLocaleString(document.documentElement.lang), stats.images)}
+              {costUSD !== undefined && t.cost(costUSD.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}
             </li>
           </ul>
         </details>
         {result.removed.length > 0 && (
           <details>
-            <summary>Texto retirado ({result.removed.length})</summary>
+            <summary>{t.removed(result.removed.length)}</summary>
             <ul>{result.removed.map((r) => <li key={r}>{r}</li>)}</ul>
           </details>
         )}
@@ -65,12 +67,12 @@ export function ResultView({ result, chapter, onChapter, onReport, onError }: Pr
 
       <section className="reader">
         {/* A key obriga a um iframe novo: trocar o srcdoc a meio de um carregamento deixava-o em branco. */}
-        {html ? <iframe key={html} title="Pré-visualização do capítulo" sandbox="" srcDoc={html} /> : <div className="blank" />}
+        {html ? <iframe key={html} title={t.preview} sandbox="" srcDoc={html} /> : <div className="blank" />}
         <footer>
-          <button onClick={onReport}>Reportar problema</button>
+          <button onClick={onReport}>{t.reportProblem}</button>
           <div className="grow" />
-          {saved && <button className="link" title={saved} onClick={() => void window.api.reveal()}>Guardado. Mostrar na pasta</button>}
-          <button className="primary" onClick={() => void save()}>Guardar EPUB</button>
+          {saved && <button className="link" title={saved} onClick={() => void window.api.reveal()}>{t.saved}</button>}
+          <button className="primary" onClick={() => void save()}>{t.saveEpub}</button>
         </footer>
       </section>
     </main>

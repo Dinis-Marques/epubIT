@@ -7,6 +7,7 @@ import { UserError } from '../errors'
 import { draftHeadings, guessTextRole } from './heuristics'
 import { escapeXml, htmlToDoc } from './html'
 import { extractPdf, type ImageEncoder } from './pdf'
+import { t } from '../../shared/i18n'
 
 export const EXTENSIONS = ['pdf', 'docx', 'md', 'markdown', 'html', 'htm', 'txt']
 
@@ -14,11 +15,11 @@ export async function extract(
   path: string, onProgress: (v: number) => void, signal?: AbortSignal, encode?: ImageEncoder
 ): Promise<ExtractedDoc> {
   const ext = extname(path).slice(1).toLowerCase()
-  if (ext === 'doc') throw new UserError('O formato .doc antigo não é suportado. Abre-o no Word ou LibreOffice e guarda como .docx.')
-  if (!EXTENSIONS.includes(ext)) throw new UserError(`Formato ".${ext}" não suportado. Usa PDF, DOCX, Markdown, HTML ou TXT.`)
-  const info = await stat(path).catch(() => { throw new UserError('Não foi possível encontrar o ficheiro.') })
-  if (!info.isFile()) throw new UserError('Escolhe um ficheiro, não uma pasta.')
-  if (info.size > 500 * 1024 * 1024) throw new UserError('O ficheiro tem mais de 500 MB.')
+  if (ext === 'doc') throw new UserError(t.oldDoc)
+  if (!EXTENSIONS.includes(ext)) throw new UserError(t.unsupported(ext))
+  const info = await stat(path).catch(() => { throw new UserError(t.fileNotFound) })
+  if (!info.isFile()) throw new UserError(t.notAFile)
+  if (info.size > 500 * 1024 * 1024) throw new UserError(t.tooBig)
 
   const buf = await readFile(path)
   let doc: ExtractedDoc
@@ -29,7 +30,7 @@ export async function extract(
   else doc = htmlToDoc(decode(buf))
   onProgress(1)
 
-  if (!doc.blocks.some((b) => b.text)) throw new UserError('O documento não tem texto.')
+  if (!doc.blocks.some((b) => b.text)) throw new UserError(t.noText)
   doc.title ||= doc.blocks.find((b) => b.role === 'book-title')?.text.replace(/\s+/g, ' ') || basename(path, extname(path)).replace(/[_]+/g, ' ')
   doc.language ||= guessLanguage(doc)
   return doc
@@ -113,7 +114,7 @@ async function extractDocx(buf: Buffer): Promise<ExtractedDoc> {
       "p[style-name='caption'] => p.caption:fresh",
       ...extra
     ]
-  }).catch(() => { throw new UserError('Não foi possível abrir o DOCX. O ficheiro pode estar danificado.') })
+  }).catch(() => { throw new UserError(t.badDocx) })
 
   await run(measure)
   const explicit = [...sizes].filter(([s]) => s > 0).sort((a, b) => b[1] - a[1])

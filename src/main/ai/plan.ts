@@ -3,6 +3,7 @@ import { type Block, type BookProfile, type ExtractedDoc, GENRES, type Role, ROL
 import { UserError } from '../errors'
 import { numberDepth, TOC_LINE_RE } from '../extract/heuristics'
 import { type Engine, Unusable } from './engine'
+import { t } from '../../shared/i18n'
 
 export interface PlanOptions {
   engine: Engine
@@ -23,11 +24,6 @@ export interface Plan {
   costUSD: number
 }
 
-const GENRE_NAMES: Record<(typeof GENRES)[number], string> = {
-  fiction: 'ficção', 'non-fiction': 'não ficção', poetry: 'poesia', drama: 'teatro', technical: 'técnico',
-  academic: 'académico', children: 'infantil', other: 'outro'
-}
-
 const ProfileSchema = z.object({
   title: z.string(),
   author: z.string().describe('Vazio se não constar do documento.'),
@@ -44,7 +40,7 @@ const ProfileSchema = z.object({
   styleRoles: z.array(z.object({ style: z.string(), role: z.enum(ROLES) }))
     .describe('Papel de cada assinatura visual cujo papel provisório esteja errado de forma sistemática.'),
   conventions: z.string().describe('Convenções deste livro que ajudam a rever cada excerto de forma coerente.'),
-  notes: z.array(z.string()).describe('2 a 5 frases curtas em português europeu, para o leitor, a explicar as decisões.')
+  notes: z.array(z.string()).describe('2 a 5 frases curtas, para o leitor, a explicar as decisões.')
 })
 
 const EditsSchema = z.object({
@@ -153,7 +149,7 @@ export async function planWithAI(doc: ExtractedDoc, opts: PlanOptions): Promise<
 
   let raw: z.infer<typeof ProfileSchema>
   try {
-    raw = await ask(ProfileSchema, `${guidance ? guidance + '\n\n' : ''}Define o perfil deste livro: metadados, género, estilo e papel de cada assinatura visual. Escreve as notas em português europeu, seja qual for a língua do livro.
+    raw = await ask(ProfileSchema, `${guidance ? guidance + '\n\n' : ''}Define o perfil deste livro: metadados, género, estilo e papel de cada assinatura visual. Escreve as notas em ${t.notesLanguage}, seja qual for a língua do livro.
 
 Escolhe o estilo que um bom paginador escolheria para este género. Ficção pede, em regra, serifa, avanço de primeira linha e texto justificado; um manual técnico pede parágrafos espaçados e títulos à esquerda. Capitulares só em obras literárias.
 
@@ -161,11 +157,11 @@ Metadados do ficheiro (podem estar errados): título "${doc.title}", autor "${do
 
 ${sample(doc.blocks, engine.limits.sampleChars)}`)
   } catch (e) {
-    if (e instanceof Unusable) throw new UserError('A IA não conseguiu analisar este documento. Tenta de novo, ou usa outro modo.')
+    if (e instanceof Unusable) throw new UserError(t.aiUnusable)
     throw e
   }
   opts.onProgress('analyse', 1)
-  if (engine.cautious) raw.notes = [`Formatado no teu computador, por um modelo local. Género identificado: ${GENRE_NAMES[raw.genre]}.`]
+  if (engine.cautious) raw.notes = [t.localNote(t.genres[raw.genre])]
 
   const { styleRoles, conventions, notes, ...profile } = raw
   if (engine.cautious) {
@@ -208,7 +204,7 @@ ${c.map(describe).join('\n')}`)
     }
   }
   await Promise.all(Array.from({ length: Math.min(engine.limits.concurrency, parts.length) }, worker))
-  if (failed) warnings.push(`A IA não conseguiu rever ${failed} de ${parts.length} excertos. Nesses foram usadas as regras automáticas.`)
+  if (failed) warnings.push(t.aiPartial(failed, parts.length))
 
   return { profile: { ...profile, title: profile.title || doc.title, author: profile.author || doc.author }, notes, warnings, costUSD }
 }

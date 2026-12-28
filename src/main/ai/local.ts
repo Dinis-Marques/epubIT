@@ -1,4 +1,5 @@
 import type { BookProfile, ExtractedDoc } from '../../shared/types'
+import { t } from '../../shared/i18n'
 
 /** Perfil por regras simples, para converter sem IA. */
 export function localProfile(doc: ExtractedDoc): { profile: BookProfile; notes: string[] } {
@@ -20,6 +21,6 @@ export function localProfile(doc: ExtractedDoc): { profile: BookProfile; notes: 
         sceneBreak: 'asterisks'
       }
     },
-    notes: ['Convertido com regras simples: a estrutura foi deduzida do tamanho, do peso e da posição do texto.']
+    notes: [t.rulesNote]
   }
 }

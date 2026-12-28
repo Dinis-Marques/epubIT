@@ -1,4 +1,4 @@
-name: Instaladores
+name: Installers
 on:
   push: { tags: ['v*'] }
   workflow_dispatch:

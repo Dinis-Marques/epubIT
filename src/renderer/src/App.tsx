@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ConversionResult, type EngineId, ENGINES, type Progress, type Result, type Settings } from '../../shared/types'
+import { LANGUAGES, setLanguage, t } from '../../shared/i18n'
 import { ReportDialog } from './ReportDialog'
 import { ResultView } from './ResultView'
 import { SettingsDialog } from './SettingsDialog'
 
-const STAGES: Array<{ id: Progress['stage']; label: string; ai?: boolean }> = [
-  { id: 'read', label: 'A ler o documento' },
-  { id: 'analyse', label: 'A perceber o livro', ai: true },
-  { id: 'format', label: 'A rever a formatação', ai: true },
-  { id: 'build', label: 'A montar o EPUB' }
+const STAGES: Array<{ id: Progress['stage']; ai?: boolean }> = [
+  { id: 'read' }, { id: 'analyse', ai: true }, { id: 'format', ai: true }, { id: 'build' }
 ]
 
 type Busy = { name: string; engine: EngineId; refining: boolean }
@@ -30,6 +28,11 @@ export function App() {
     return window.api.onProgress(setProgress)
   }, [])
 
+  // Tem de vir antes de qualquer texto: os componentes filhos leem `t` ao desenhar.
+  if (settings) setLanguage(settings.language)
+  const other = LANGUAGES.find((l) => l.id !== settings?.language)!
+  useEffect(() => { if (settings) document.documentElement.lang = settings.language }, [settings?.language])
+
   const engine = settings?.engine ?? 'rules'
   const ready = !!settings?.ready[engine]
 
@@ -44,7 +47,7 @@ export function App() {
   }, [])
 
   const convert = useCallback((path: string) => {
-    if (!path) { setError('Não foi possível ler esse ficheiro.'); return }
+    if (!path) { setError(t.cannotRead); return }
     if (!ready) { setDialog('settings'); return }
     void track({ name: path.split(/[\\/]/).pop()!, engine, refining: false }, () => window.api.convert(path))
   }, [engine, ready, track])
@@ -54,6 +57,8 @@ export function App() {
     const p = await window.api.pickFile()
     if (p) convert(p)
   }
+
+  if (!settings) return null
 
   const canDrop = !busy && !result && !dialog
   const dragProps = {
@@ -66,7 +71,7 @@ export function App() {
       setOver(false)
       const files = e.dataTransfer.files
       if (!canDrop || !files.length) return
-      if (files.length > 1) setError('Larga um ficheiro de cada vez.')
+      if (files.length > 1) setError(t.oneFile)
       else convert(window.api.pathForFile(files[0]))
     }
   }
@@ -79,14 +84,15 @@ export function App() {
       <header className="bar">
         <span className="logo">epub<b>IT!</b></span>
         <div className="grow" />
-        {result && !busy && <button className="ghost" onClick={() => { setResult(null); setError('') }}>Novo documento</button>}
-        <button className="ghost" onClick={() => setDialog('settings')} disabled={!!busy}>Definições</button>
+        {result && !busy && <button className="ghost" onClick={() => { setResult(null); setError('') }}>{t.newDocument}</button>}
+        <button className="ghost" lang={other.id} onClick={() => { setError(''); void window.api.setOptions({ language: other.id }).then(setSettings) }}>{other.label}</button>
+        <button className="ghost" onClick={() => setDialog('settings')} disabled={!!busy}>{t.settings}</button>
       </header>
 
       {error && (
         <div className="error" role="alert">
           <span>{error}</span>
-          <button className="ghost" onClick={() => setError('')} aria-label="Fechar aviso">Fechar</button>
+          <button className="ghost" onClick={() => setError('')} >{t.close}</button>
         </div>
       )}
 
@@ -97,14 +103,14 @@ export function App() {
             <ol className="steps" aria-live="polite">
               {steps.map((s, i) => (
                 <li key={s.id} className={i < current ? 'done' : i === current ? 'now' : ''}>
-                  <span>{s.label}</span>
+                  <span>{t.stages[s.id]}</span>
                   <span className="track"><span style={{ transform: `scaleX(${i < current ? 1 : i === current ? Math.max(0.04, progress.value) : 0})` }} /></span>
                 </li>
               ))}
             </ol>
-            {busy.engine === 'claude' && <p className="hint">Um livro longo pode levar alguns minutos.</p>}
-            {busy.engine === 'ollama' && <p className="hint">A IA corre no teu computador. Um livro longo pode demorar bastante, sobretudo sem placa gráfica.</p>}
-            <button onClick={() => void window.api.cancel()}>Cancelar</button>
+            {busy.engine === 'claude' && <p className="hint">{t.slowClaude}</p>}
+            {busy.engine === 'ollama' && <p className="hint">{t.slowOllama}</p>}
+            <button onClick={() => void window.api.cancel()}>{t.cancel}</button>
           </div>
         </main>
       ) : result ? (
@@ -115,26 +121,26 @@ export function App() {
             <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
               <path d="M24 12c-4-3-9-4-16-4v28c7 0 12 1 16 4 4-3 9-4 16-4V8c-7 0-12 1-16 4Zm0 0v28" />
             </svg>
-            <strong>{over ? 'Larga para converter' : 'Arrasta um documento para aqui'}</strong>
-            <span>ou clica para escolher. PDF, DOCX, Markdown, HTML ou TXT.</span>
+            <strong>{over ? t.dropNow : t.dropHere}</strong>
+            <span>{t.dropHint}</span>
           </button>
           {settings && (
             <fieldset className="engines">
-              <legend>Como formatar</legend>
+              <legend>{t.howToFormat}</legend>
               {ENGINES.map((e) => (
-                <label key={e.id} className={e.id === engine ? 'on' : ''}>
-                  <input type="radio" name="engine" checked={e.id === engine}
-                    onChange={() => void window.api.setOptions({ engine: e.id }).then(setSettings)} />
-                  <strong>{e.label}</strong>
-                  <span>{e.hint}</span>
+                <label key={e} className={e === engine ? 'on' : ''}>
+                  <input type="radio" name="engine" checked={e === engine}
+                    onChange={() => void window.api.setOptions({ engine: e }).then(setSettings)} />
+                  <strong>{t.engines[e].label}</strong>
+                  <span>{t.engines[e].hint}</span>
                 </label>
               ))}
             </fieldset>
           )}
           {settings && (
             <p className="hint setup">
-              {!ready && <>{engine === 'ollama' ? 'Falta preparar o Ollama e o modelo.' : 'Falta adicionar a chave da API.'}{' '}
-                <button className="link" onClick={() => setDialog('settings')}>Configurar</button></>}
+              {!ready && <>{engine === 'ollama' ? t.ollamaMissing : t.keyMissing}{' '}
+                <button className="link" onClick={() => setDialog('settings')}>{t.setUp}</button></>}
             </p>
           )}
         </main>

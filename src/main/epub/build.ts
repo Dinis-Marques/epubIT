@@ -4,6 +4,7 @@ import type { Block, BookProfile, ChapterInfo, ExtractedDoc } from '../../shared
 import { LABEL_RE } from '../extract/heuristics'
 import { escapeXml, stripTags } from '../extract/html'
 import { stylesheet } from './css'
+import { t } from '../../shared/i18n'
 
 export interface Section {
   file: string
@@ -159,7 +160,8 @@ export function buildBook(doc: ExtractedDoc, profile: BookProfile): Book {
   return {
     sections: content,
     chapters: content.map((s) => ({
-      title: s.title || (s.type === 'frontmatter' ? 'Páginas iniciais' : 'Continuação'),
+      title: s.title,
+      kind: s.type === 'titlepage' ? 'title' : s.title ? 'chapter' : s.type === 'frontmatter' ? 'front' : 'continued',
       level: s.type === 'titlepage' ? 1 : s.level
     })),
     removed
@@ -226,7 +228,7 @@ export async function packEpub(doc: ExtractedDoc, profile: BookProfile, book: Bo
   const zip = new JSZip()
   const lang = safeLang(profile.language)
   const uid = `urn:uuid:${randomUUID()}`
-  const title = profile.title.trim() || 'Sem título'
+  const title = profile.title.trim() || t.untitled
   // O mimetype tem de ser a primeira entrada e não pode ir comprimido.
   zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' })
   zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>

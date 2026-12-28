@@ -1,3 +1,5 @@
+import type { Language, Texts } from './i18n'
+
 /** Papéis que um bloco pode ter no EPUB final. A IA escolhe sempre de entre estes. */
 export const ROLES = [
   'book-title', 'book-subtitle', 'book-author',
@@ -59,7 +61,9 @@ export interface BookProfile {
 }
 
 export interface ChapterInfo {
+  /** Vazio nas partes sem título próprio. */
   title: string
+  kind: 'title' | 'front' | 'chapter' | 'continued'
   level: number
 }
 
@@ -84,22 +88,19 @@ export interface Progress {
 }
 
 export const MODELS = [
-  { id: 'claude-opus-5-6', label: 'Claude Opus 5.6 — melhor qualidade', input: 4, output: 20 },
-  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6 — mais económico', input: 2, output: 10 }
+  { id: 'claude-opus-5-6', input: 4, output: 20 },
+  { id: 'claude-sonnet-5-6', input: 2, output: 10 }
 ] as const
 
 export type EngineId = 'rules' | 'ollama' | 'claude'
 
-export const ENGINES: Array<{ id: EngineId; label: string; hint: string }> = [
-  { id: 'rules', label: 'Regras simples', hint: 'Grátis e imediato. Nada sai do teu computador.' },
-  { id: 'ollama', label: 'IA local', hint: 'Grátis, com o Ollama. Mais lenta, mas nada sai do teu computador.' },
-  { id: 'claude', label: 'IA com chave', hint: 'O melhor resultado. Pagas o que usas e o texto é enviado à Anthropic.' }
-]
+export const ENGINES: EngineId[] = ['rules', 'ollama', 'claude']
 
+/** Tamanho da transferência, em GB. */
 export const OLLAMA_MODELS = [
-  { id: 'qwen3.5:4b', label: 'Qwen 3.5 4B: leve, para 8 GB de memória', size: '3,3 GB' },
-  { id: 'qwen3.5:9b', label: 'Qwen 3.5 9B: mais certeiro, para 16 GB', size: '6,6 GB' },
-  { id: 'gemma4:12b', label: 'Gemma 4 12B: o mais capaz, para 24 GB', size: '7,7 GB' }
+  { id: 'qwen3.5:4b', size: '3.3' },
+  { id: 'qwen3.5:9b', size: '6.6' },
+  { id: 'gemma4:12b', size: '7.7' }
 ] as const
 
 export interface OllamaStatus { running: boolean; installed: string[] }
@@ -111,21 +112,13 @@ export interface Settings {
   model: string
   ollamaModel: string
   useReports: boolean
+  language: Language
   /** "dono/repositório" no GitHub; vazio se esta versão não tiver nenhum. */
   repo: string
 }
-export type Options = Pick<Settings, 'engine' | 'model' | 'ollamaModel' | 'useReports'>
+export type Options = Pick<Settings, 'engine' | 'model' | 'ollamaModel' | 'useReports' | 'language'>
 
-/** `rules` diz o que as regras simples têm obrigação de acertar. Sem ele, só uma IA pode resolver. */
-export const REPORT_CATEGORIES: Array<{ label: string; rules?: string }> = [
-  { label: 'Capítulos ou títulos errados', rules: 'títulos com letra maior ou a negrito, numerados, ou do tipo "Capítulo 3"' },
-  { label: 'Parágrafos partidos ou colados', rules: 'parágrafos com avanço ou espaço entre eles, mesmo a meio de uma mudança de página' },
-  { label: 'Texto em falta ou a mais', rules: 'todo o texto do livro, sem cabeçalhos repetidos nem números de página' },
-  { label: 'Imagens ou tabelas', rules: 'imagens de qualquer formato, e tabelas de DOCX, HTML e Markdown' },
-  { label: 'Notas de rodapé', rules: 'notas numeradas no fundo da página, em letra mais pequena' },
-  { label: 'Estilo ou aparência' },
-  { label: 'Outro' }
-]
+export type CategoryId = keyof Texts['categories']
 
 export interface Report {
   id: string
@@ -135,7 +128,7 @@ export interface Report {
 }
 
 export interface NewReport {
-  category: string
+  category: CategoryId
   chapter: string
   /** null = livro inteiro */
   chapterIndex: number | null

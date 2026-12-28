@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { OllamaStatus } from '../../shared/types'
 import { UserError } from '../errors'
 import { type Engine, Unusable } from './engine'
+import { t } from '../../shared/i18n'
 
 /** Respeita OLLAMA_HOST, como o próprio Ollama. 0.0.0.0 serve para escutar, não para ligar. */
 export function ollamaUrl(host = process.env.OLLAMA_HOST ?? ''): URL {
@@ -27,8 +28,8 @@ function stream(path: string, body: unknown, onLine: (l: Line) => void, signal?:
   return new Promise((resolve, reject) => {
     const fail = (e: Error & { code?: string }): void => {
       if (signal?.aborted) reject(signal.reason)
-      else if (e.code === 'ECONNREFUSED') reject(new UserError('O Ollama não está a correr. Abre-o e tenta de novo.'))
-      else if (e.code) reject(new UserError('A ligação ao Ollama foi interrompida. Confirma que está aberto e tenta de novo.'))
+      else if (e.code === 'ECONNREFUSED') reject(new UserError(t.ollamaClosed))
+      else if (e.code) reject(new UserError(t.ollamaInterrupted))
       else reject(e)
     }
     const req = request(new URL(path, ollamaUrl()), { method: 'POST', headers: { 'content-type': 'application/json' }, signal }, (res) => {
@@ -57,11 +58,11 @@ function stream(path: string, body: unknown, onLine: (l: Line) => void, signal?:
 }
 
 function ollamaMessage(error: string): string {
-  if (/not found/i.test(error)) return 'O modelo escolhido ainda não está instalado. Instala-o nas definições.'
-  if (/memory/i.test(error)) return 'Não há memória suficiente para este modelo. Escolhe um mais leve nas definições.'
-  if (/no space|disk/i.test(error)) return 'Não há espaço suficiente no disco para o modelo.'
-  if (/newer version|requires/i.test(error)) return 'Este modelo precisa de uma versão mais recente do Ollama. Atualiza-o e tenta de novo.'
-  return `O Ollama devolveu um erro: ${error}`
+  if (/not found/i.test(error)) return t.ollamaNoModel
+  if (/memory/i.test(error)) return t.ollamaMemory
+  if (/no space|disk/i.test(error)) return t.ollamaDisk
+  if (/newer version|requires/i.test(error)) return t.ollamaOld
+  return t.ollamaError(error)
 }
 
 export async function ollamaStatus(): Promise<OllamaStatus> {
@@ -83,7 +84,7 @@ export async function pullModel(model: string, onProgress: (v: number) => void, 
     const all = [...layers.values()]
     onProgress(all.reduce((n, x) => n + x.completed, 0) / all.reduce((n, x) => n + x.total, 0))
   }, signal)
-  if (!done) throw new UserError('A transferência do modelo não terminou. Tenta de novo: continua de onde ficou.')
+  if (!done) throw new UserError(t.ollamaUnfinished)
 }
 
 export function ollamaEngine(model: string): Engine {

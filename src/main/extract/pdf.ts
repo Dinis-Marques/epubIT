@@ -6,6 +6,7 @@ import { UserError } from '../errors'
 import { draftHeadings, SCENE_RE, TOC_LINE_RE } from './heuristics'
 import { escapeXml, stripTags } from './html'
 import { encodePng } from './png'
+import { t } from '../../shared/i18n'
 
 const pdfRoot = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
 
@@ -60,8 +61,8 @@ export async function extractPdf(
   })
   try {
     const pdf = await task.promise.catch((e: Error) => {
-      if (e?.name === 'PasswordException') throw new UserError('Este PDF está protegido por palavra-passe. Remove a proteção e tenta de novo.')
-      throw new UserError('Não foi possível abrir o PDF. O ficheiro pode estar danificado.')
+      if (e?.name === 'PasswordException') throw new UserError(t.pdfPassword)
+      throw new UserError(t.badPdf)
     })
     const info = (await pdf.getMetadata().catch(() => null))?.info as Record<string, string> | undefined
 
@@ -199,7 +200,7 @@ export async function extractPdf(
 
     const chars = lines.reduce((n, l) => n + l.text.length, 0)
     if (chars < Math.max(30, pdf.numPages * 15)) {
-      throw new UserError('Este PDF parece ser uma digitalização (só imagens, sem texto). Passa-o primeiro por um programa de OCR e tenta de novo.')
+      throw new UserError(t.scannedPdf)
     }
 
     const blocks = linesToBlocks(lines, pageSizes)

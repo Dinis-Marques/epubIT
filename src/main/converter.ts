@@ -7,6 +7,7 @@ import { type Book, buildBook, packEpub, previewHtml } from './epub/build'
 import { UserError } from './errors'
 import { extract } from './extract'
 import type { ImageEncoder } from './extract/pdf'
+import { t } from '../shared/i18n'
 
 export interface AIConfig { engine: Engine; pastReports: string[] }
 
@@ -40,7 +41,7 @@ export class Converter {
 
   async refine(feedback: string, ai: AIConfig, allowDrop = false): Promise<ConversionResult> {
     const s = this.session
-    if (!s) throw new UserError('Não há nenhum livro aberto.')
+    if (!s) throw new UserError(t.noBook)
     return this.run((signal) => {
       // Trabalha numa cópia: se falhar ou for cancelado, a versão atual mantém-se.
       const doc: ExtractedDoc = {
@@ -52,7 +53,7 @@ export class Converter {
   }
 
   private async run<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    if (this.abort) throw new UserError('Já há uma conversão em curso.')
+    if (this.abort) throw new UserError(t.alreadyConverting)
     this.abort = new AbortController()
     try { return await fn(this.abort.signal) } finally { this.abort = null }
   }
@@ -104,13 +105,13 @@ export class Converter {
 
   suggestedName(): string {
     const s = this.session
-    const raw = s?.profile.title || (s ? basename(s.path, extname(s.path)) : 'livro')
-    return (raw.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 120) || 'livro') + '.epub'
+    const raw = s?.profile.title || (s ? basename(s.path, extname(s.path)) : t.book)
+    return (raw.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 120) || t.book) + '.epub'
   }
 
   async pack(): Promise<Uint8Array> {
     const s = this.session
-    if (!s) throw new UserError('Não há nenhum livro aberto.')
+    if (!s) throw new UserError(t.noBook)
     return packEpub(s.doc, s.profile, s.book)
   }
 }

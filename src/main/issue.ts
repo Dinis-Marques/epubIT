@@ -1,3 +1,4 @@
+import { texts } from '../shared/i18n'
 import type { Block, NewReport } from '../shared/types'
 
 interface IssueInfo {
@@ -23,15 +24,17 @@ function summary(blocks: Block[]): string {
 }
 
 export function issueUrl(repo: string, i: IssueInfo): string {
-  const title = `[Regras simples] ${i.report.category}`
+  // O repositório é em inglês, seja qual for a língua da aplicação.
+  const category = texts.en.categories[i.report.category].label
+  const title = `[Simple rules] ${category}`
   const make = (description: string, structure: string, excerpt: string): string => {
     const body = [
-      `**Problema:** ${i.report.category}`,
-      `**Onde:** ${i.report.chapterIndex === null ? 'livro inteiro' : 'um capítulo'}`,
+      `**Problem:** ${category}`,
+      `**Where:** ${i.report.chapterIndex === null ? 'whole book' : 'one chapter'}`,
       `\n${description}\n`,
-      `epubIT ${i.version}, ${i.platform}, ficheiro ${i.format}`,
-      structure && `\nEstrutura detetada:\n\`\`\`\n${structure}\n\`\`\``,
-      excerpt && `\nExcerto do resultado:\n\`\`\`html\n${excerpt.replace(/```/g, "'''")}\n\`\`\``
+      `epubIT ${i.version}, ${i.platform}, ${i.format} file`,
+      structure && `\nDetected structure:\n\`\`\`\n${structure}\n\`\`\``,
+      excerpt && `\nExcerpt of the result:\n\`\`\`html\n${excerpt.replace(/```/g, "'''")}\n\`\`\``
     ].filter(Boolean).join('\n')
     return `https://github.com/${repo}/issues/new?${new URLSearchParams({ title, body })}`
   }

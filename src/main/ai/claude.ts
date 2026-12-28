@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { MODELS } from '../../shared/types'
 import { UserError } from '../errors'
 import { type Engine, Unusable } from './engine'
+import { t } from '../../shared/i18n'
 
 export function claudeEngine(client: Anthropic, model: string): Engine {
   const price = MODELS.find((m) => m.id === model) ?? MODELS[0]
@@ -39,14 +40,14 @@ export function claudeEngine(client: Anthropic, model: string): Engine {
 }
 
 export function claudeError(e: unknown): Error {
-  if (e instanceof Anthropic.AuthenticationError) return new UserError('A chave da API não é válida. Verifica-a nas definições.')
-  if (e instanceof Anthropic.PermissionDeniedError) return new UserError('Esta chave não tem acesso ao modelo escolhido.')
-  if (e instanceof Anthropic.RateLimitError) return new UserError('Limite de pedidos atingido. Espera um pouco e tenta de novo.')
-  if (e instanceof Anthropic.APIConnectionError) return new UserError('Sem ligação ao serviço de IA. Verifica a internet, ou usa outro modo.')
+  if (e instanceof Anthropic.AuthenticationError) return new UserError(t.claudeBadKey)
+  if (e instanceof Anthropic.PermissionDeniedError) return new UserError(t.claudeNoAccess)
+  if (e instanceof Anthropic.RateLimitError) return new UserError(t.claudeRateLimit)
+  if (e instanceof Anthropic.APIConnectionError) return new UserError(t.claudeOffline)
   if (e instanceof Anthropic.APIError) {
-    if (/credit balance/i.test(e.message)) return new UserError('A conta da API não tem créditos. Carrega-a na consola da Anthropic, ou usa outro modo.')
-    if ((e.status ?? 0) >= 500) return new UserError('O serviço de IA está com problemas de momento. Tenta de novo daqui a pouco.')
-    return new UserError(`O serviço de IA recusou o pedido: ${e.message}`)
+    if (/credit balance/i.test(e.message)) return new UserError(t.claudeNoCredit)
+    if ((e.status ?? 0) >= 500) return new UserError(t.claudeDown)
+    return new UserError(t.claudeRefused(e.message))
   }
   return e as Error
 }

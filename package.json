@@ -2,7 +2,7 @@
   "name": "epubit",
   "productName": "epubIT!",
   "version": "0.1.0",
-  "description": "Transforma PDF, DOCX e outros documentos em EPUB, com regras simples ou IA.",
+  "description": "Turns PDF, DOCX and other documents into EPUB, with simple rules or AI.",
   "license": "GPL-3.0-or-later",
   "author": "Dinis Marques",
   "homepage": "https://github.com/Dinis-Marques/epubIT",

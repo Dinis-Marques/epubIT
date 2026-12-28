@@ -12,6 +12,7 @@ import { EXTENSIONS } from './extract'
 import { encodePng } from './extract/png'
 import { issueUrl } from './issue'
 import { addReport, getKey, getOptions, listReports, saveKey, saveOptions } from './store'
+import { setLanguage, t } from '../shared/i18n'
 
 declare const __REPO__: string
 
@@ -45,7 +46,7 @@ async function attempt<T>(fn: () => Promise<T> | T): Promise<Result<T>> {
     if ((e as Error)?.name === 'AbortError' || e instanceof Anthropic.APIUserAbortError) return { ok: false, error: '', cancelled: true }
     const err = claudeError(e)
     if (!(err instanceof UserError)) console.error(err)
-    return { ok: false, error: err instanceof UserError ? err.message : `Ocorreu um erro inesperado: ${err.message}` }
+    return { ok: false, error: err instanceof UserError ? err.message : t.unexpected(err.message) }
   }
 }
 
@@ -67,37 +68,35 @@ function aiConfig(id: EngineId): AIConfig | null {
   const pastReports = o.useReports ? listReports().slice(-10).map((r) => `${r.category}: ${r.description}`.slice(0, 400)) : []
   if (id === 'ollama') return { engine: ollamaEngine(o.ollamaModel), pastReports }
   const { key } = getKey()
-  if (!key) throw new UserError('Falta a chave da API. Adiciona-a nas definições, ou usa outro modo.')
+  if (!key) throw new UserError(t.claudeNoKey)
   return { engine: claudeEngine(new Anthropic({ apiKey: key, maxRetries: 4 }), o.model), pastReports }
 }
-
-const REMOVAL = 'Texto em falta ou a mais'
 
 let pulling: AbortController | null = null
 
 function registerIpc(): void {
   ipcMain.handle('pickFile', async () => {
     const r = await dialog.showOpenDialog(win!, {
-      title: 'Escolher documento',
+      title: t.chooseDocument,
       properties: ['openFile'],
-      filters: [{ name: 'Documentos', extensions: EXTENSIONS }]
+      filters: [{ name: t.documents, extensions: EXTENSIONS }]
     })
     return r.canceled ? null : r.filePaths[0]
   })
   ipcMain.handle('convert', (_e, path: string) => attempt(() => converter.convert(String(path), aiConfig(getOptions().engine))))
   ipcMain.handle('fix', (_e, r: NewReport, engine: EngineId) => attempt(async () => {
     const ai = aiConfig(engine)
-    if (!ai) throw new UserError('Escolhe uma IA para corrigir o problema.')
+    if (!ai) throw new UserError(t.chooseAi)
     const description = String(r.description).slice(0, 4000)
-    const result = await converter.refine(`${r.category} (em: ${r.chapter}): ${description}`, ai, r.category === REMOVAL)
+    const result = await converter.refine(`${t.categories[r.category].label} (${r.chapter}): ${description}`, ai, r.category === 'text')
     // Só depois de resolvido passa a orientar as próximas conversões.
-    addReport(String(r.category), description)
+    addReport(t.categories[r.category].label, description)
     return result
   }))
   ipcMain.handle('openIssue', (_e, r: NewReport, includeExcerpt: boolean) => attempt(async () => {
     const s = converter.session
-    if (!s || s.engine !== 'rules') throw new UserError('Só os problemas das regras simples são enviados para o GitHub.')
-    if (!__REPO__) throw new UserError('Esta versão não tem um repositório do GitHub associado.')
+    if (!s || s.engine !== 'rules') throw new UserError(t.onlyRulesToGithub)
+    if (!__REPO__) throw new UserError(t.noRepo)
     await shell.openExternal(issueUrl(__REPO__, {
       report: r,
       version: app.getVersion(),
@@ -113,7 +112,7 @@ function registerIpc(): void {
   ipcMain.handle('save', (_e, meta: { title: string; author: string }) => attempt(async () => {
     converter.setMeta(String(meta.title), String(meta.author))
     const r = await dialog.showSaveDialog(win!, {
-      title: 'Guardar EPUB',
+      title: t.saveEpub,
       defaultPath: join(app.getPath('documents'), converter.suggestedName()),
       filters: [{ name: 'EPUB', extensions: ['epub'] }]
     })
@@ -121,8 +120,8 @@ function registerIpc(): void {
     try { await writeFile(r.filePath, await converter.pack()) }
     catch (e) {
       const code = (e as NodeJS.ErrnoException).code
-      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') throw new UserError('Não foi possível guardar aí. O ficheiro pode estar aberto noutro programa, ou a pasta não permite escrita.')
-      if (code === 'ENOSPC') throw new UserError('Não há espaço suficiente no disco.')
+      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') throw new UserError(t.cannotSaveThere)
+      if (code === 'ENOSPC') throw new UserError(t.diskFull)
       throw e
     }
     lastSaved = r.filePath
@@ -131,7 +130,7 @@ function registerIpc(): void {
   ipcMain.handle('reveal', () => { if (lastSaved) shell.showItemInFolder(lastSaved) })
 
   ipcMain.handle('getSettings', () => getSettings())
-  ipcMain.handle('setOptions', (_e, o: Partial<Options>) => { saveOptions(o); return getSettings() })
+  ipcMain.handle('setOptions', (_e, o: Partial<Options>) => { saveOptions(o); setLanguage(getOptions().language); return getSettings() })
   ipcMain.handle('setKey', (_e, raw: string) => attempt(async () => {
     const key = String(raw).trim()
     // Listar modelos é gratuito e confirma a chave antes de a guardar.
@@ -142,7 +141,7 @@ function registerIpc(): void {
 
   ipcMain.handle('ollamaStatus', () => ollamaStatus())
   ipcMain.handle('pullModel', (_e, model: string) => attempt(async () => {
-    if (pulling) throw new UserError('Já há um modelo a ser instalado.')
+    if (pulling) throw new UserError(t.alreadyPulling)
     pulling = new AbortController()
     try { await pullModel(String(model), (v) => win?.webContents.send('pull-progress', v), pulling.signal) }
     finally { pulling = null }
@@ -176,6 +175,7 @@ else {
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus() })
   void app.whenReady().then(() => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
+    setLanguage(getOptions().language)
     registerIpc()
     createWindow()
     app.on('activate', () => { if (!win) createWindow() })

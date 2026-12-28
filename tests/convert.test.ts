@@ -11,6 +11,7 @@ import { claudeEngine } from '../src/main/ai/claude'
 import { ollamaEngine, ollamaStatus, ollamaUrl, pullModel } from '../src/main/ai/ollama'
 import { Converter } from '../src/main/converter'
 import { issueUrl } from '../src/main/issue'
+import { setLanguage } from '../src/shared/i18n'
 import type { Progress } from '../src/shared/types'
 import { emptyPdf, MARKDOWN, novelPdf, reportDocx, sentence } from './fixtures'
 
@@ -259,7 +260,7 @@ describe('GitHub', () => {
     const c = conv()
     await c.convert(await put('segredo.txt', 'Capítulo 1\n\nFrase privada do livro.'), null)
     const info = {
-      report: { category: 'Notas de rodapé', chapter: 'Capítulo 1', chapterIndex: 1, description: 'Não aparecem & faltam #2' },
+      report: { category: 'notes' as const, chapter: 'Capítulo 1', chapterIndex: 1, description: 'Não aparecem & faltam #2' },
       version: '1', platform: 'win32', format: 'txt', blocks: c.session!.doc.blocks, excerpt: ''
     }
     const url = new URL(issueUrl('a/b', info))
@@ -269,5 +270,19 @@ describe('GitHub', () => {
     expect(issueUrl('a/b', { ...info, excerpt: c.excerpt(1) })).toMatch(/privada/)
     const huge = { ...info, excerpt: 'ção '.repeat(5000), report: { ...info.report, description: 'ã'.repeat(4000) } }
     expect(issueUrl('a/b', huge).length).toBeLessThanOrEqual(7500)
+  })
+})
+
+describe('Língua', () => {
+  afterEach(() => { setLanguage('pt') })
+  it('dá os erros e as notas em inglês', async () => {
+    setLanguage('en')
+    await expect(conv().convert(await put('x.xyz', 'a'), null)).rejects.toThrow('".xyz" files are not supported')
+    const r = await conv().convert(await put('en.txt', 'Chapter 1\n\nHello.'), null)
+    expect(r.notes[0]).toMatch(/^Converted with simple rules/)
+    expect(r.chapters.map((c) => c.kind)).toEqual(['title', 'chapter'])
+    const { client, bodies } = fakeClient((p) => ({ json: p.includes('Define o perfil') ? PROFILE : { changes: [], joins: [], splits: [] } }))
+    await conv().convert(await put('en2.txt', 'Hello.'), { engine: claudeEngine(client, 'claude-opus-5-6'), pastReports: [] })
+    expect(bodies[0].messages[0].content).toContain('Escreve as notas em inglês')
   })
 })
