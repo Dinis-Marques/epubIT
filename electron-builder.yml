@@ -1,0 +1,25 @@
+appId: app.epubit.desktop
+productName: epubIT
+artifactName: epubIT-${version}-${os}-${arch}.${ext}
+directories: { output: dist, buildResources: build }
+files:
+  - out/**
+  - package.json
+  - LICENSE
+  - "!node_modules/@napi-rs/**"
+  - "!node_modules/pdfjs-dist/{web,types,image_decoders}/**"
+  - "!node_modules/pdfjs-dist/build/**"
+  - "!node_modules/**/*.map"
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.productivity
+  target:
+    - { target: dmg, arch: [x64, arm64] }
+linux:
+  category: Office
+  maintainer: Dinis Marques <217618742+Dinis-Marques@users.noreply.github.com>
+  target: [AppImage, deb]
